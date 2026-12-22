@@ -638,7 +638,7 @@
 
       try {
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-const prompt = `Extract all handwritten transport logbook trips from the uploaded images and return them in structured JSON format.
+const promptText = `Extract all handwritten transport logbook trips from the uploaded images and return them in structured JSON format.
 For each trip include:
 - loryNo: Uppercase without spaces (e.g., "LI7981", "LJ6138", "LM0045", "LK3224", "LN0451", "JM1754", "LL0802", "LP1632").
 - loadType: Usually "10 wheel" or "6 wheel".
