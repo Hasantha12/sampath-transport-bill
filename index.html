@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sampath Transport AI Bill Generator</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- ExcelJS (for styled .xlsx export with real formulas) -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+  <!-- jsPDF & AutoTable (for crisp, perfectly aligned A4 PDF export) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: '#1B365D',
+            slatebrand: '#2C5282',
+            ice: '#F0F4F8',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Inline Excel-style editable input */
+    .cell-input {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 4px 6px;
+      font-size: 0.8125rem;
+      line-height: 1.25rem;
+      color: #0f172a;
+      transition: all 0.15s ease;
+    }
+    .cell-input:hover {
+      border-color: #cbd5e1;
+      background-color: #ffffff;
+    }
+    .cell-input:focus {
+      outline: none;
+      border-color: #2C5282;
+      background-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(44, 82, 130, 0.2);
+    }
+
+    /* Custom scrollbar for horizontal table scrolling on mobile */
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    /* Drag-over highlight */
+    .dropzone-active {
+      border-color: #1B365D !important;
+      background-color: #e0f2fe !important;
+    }
+
+    /* Smooth fade-in animation for toast notifications */
+    @keyframes slideUp {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-anim {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Login Screen Gate -->
+  <div id="loginScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-navy via-slatebrand to-slate-900 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-white/20">
+      <div class="bg-navy text-white px-6 py-6 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="truck" class="w-8 h-8 text-white"></i>
+        </div>
+        <h1 class="text-xl font-extrabold tracking-wide">SAMPATH TRANSPORT</h1>
+        <p class="text-xs text-blue-100/90 mt-1">AI Bill Generator &bull; Admin Portal</p>
+      </div>
+
+      <form id="loginForm" class="p-6 space-y-4">
+        <div>
+          <label for="loginUsername" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Username</label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="loginUsername" type="text" required autocomplete="username" placeholder="Enter username"
+              class="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slatebrand focus:border-slatebrand" />
+          </div>
+        </div>
+
+        <div>
+          <label for="loginPassword" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Password</label>
+          <div class="relative">
+            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter password"
+              class="w-full pl-9 pr-10 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slatebrand focus:border-slatebrand" />
+            <button type="button" id="togglePasswordBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-navy" title="Show/Hide Password">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <p id="loginError" class="text-xs font-semibold text-rose-600 hidden"></p>
+
+        <button type="submit"
+          class="w-full bg-navy hover:bg-slatebrand text-white font-bold text-sm py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          Sign In
+        </button>
+
+        <!-- Demo / Portfolio Helper Note -->
+        <div class="bg-ice border border-slate-200 rounded-xl p-3 text-xs text-slate-600">
+          <p class="font-semibold text-navy mb-1 flex items-center gap-1.5">
+            <i data-lucide="info" class="w-3.5 h-3.5"></i>
+            Demo / Admin Credentials
+          </p>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span>User: <code class="font-bold text-navy bg-white px-1.5 py-0.5 rounded border border-slate-200">admin</code> or <code class="font-bold text-navy bg-white px-1.5 py-0.5 rounded border border-slate-200">hasantha</code></span>
+            <span>Pass: <code class="font-bold text-navy bg-white px-1.5 py-0.5 rounded border border-slate-200">sampath2026</code></span>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Gemini API Key Settings Modal -->
+  <div id="apiKeyModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="bg-navy text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="key-round" class="w-5 h-5 text-amber-300"></i>
+          <h3 class="text-base font-bold">Gemini API Key Settings</h3>
+        </div>
+        <button type="button" id="closeApiModalBtn" class="text-blue-200 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Enter your own Google AI Studio Gemini API key to enable AI handwriting extraction. Your key is stored <strong>only in your browser's localStorage</strong> and is never hardcoded or uploaded anywhere.
+        </p>
+        <div>
+          <label for="apiKeyInput" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Gemini API Key</label>
+          <input id="apiKeyInput" type="password" placeholder="AIzaSy..."
+            class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slatebrand focus:border-slatebrand font-mono" />
+        </div>
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer"
+            class="text-slatebrand hover:text-navy font-semibold underline flex items-center gap-1">
+            Get a free API key
+            <i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+          <button type="button" id="clearApiKeyBtn" class="text-rose-600 hover:text-rose-700 font-semibold">
+            Remove Key
+          </button>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" id="cancelApiModalBtn" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+            Cancel
+          </button>
+          <button type="button" id="saveApiKeyBtn" class="px-4 py-2 text-xs font-bold text-white bg-navy hover:bg-slatebrand rounded-xl shadow transition">
+            Save API Key
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Branding Header -->
+  <header class="bg-navy text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
+          <i data-lucide="truck" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-wide leading-tight">SAMPATH TRANSPORT</h1>
+          <p class="text-xs sm:text-sm text-blue-100/90">No. 12/1, Heenpanwila, Weliweriya. | T:P 077-5077 148</p>
+        </div>
+      </div>
+
+      <!-- Editable Bill Meta & Account Controls -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <div class="flex items-center gap-2 bg-slatebrand/90 border border-white/15 rounded-lg px-3 py-1.5">
+          <label for="billNoInput" class="text-xs font-semibold text-blue-100 uppercase tracking-wider">Bill No:</label>
+          <input id="billNoInput" type="text" value="90"
+            class="w-14 bg-white text-navy font-bold text-sm px-2 py-0.5 rounded border border-transparent focus:outline-none focus:ring-2 focus:ring-blue-300" />
+        </div>
+        <div class="flex items-center gap-2 bg-slatebrand/90 border border-white/15 rounded-lg px-3 py-1.5">
+          <label for="periodInput" class="text-xs font-semibold text-blue-100 uppercase tracking-wider">Period:</label>
+          <input id="periodInput" type="text" value="2026.11.16 - 2026.11.30" placeholder="YYYY.MM.DD - YYYY.MM.DD"
+            class="w-40 sm:w-44 bg-white text-navy font-semibold text-sm px-2 py-0.5 rounded border border-transparent focus:outline-none focus:ring-2 focus:ring-blue-300" />
+        </div>
+
+        <!-- API Key Status Button -->
+        <button id="openApiModalBtn" type="button"
+          class="flex items-center gap-1.5 bg-slatebrand/90 hover:bg-white/15 border border-white/20 rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+          <span id="apiKeyStatusBadge" class="inline-flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            API Key
+          </span>
+        </button>
+
+        <!-- Logout Button -->
+        <button id="logoutBtn" type="button" title="Log out"
+          class="flex items-center gap-1.5 bg-rose-600/90 hover:bg-rose-700 border border-rose-400/30 rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Logout</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Step Progress Bar -->
+    <div class="bg-slatebrand border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+        <div class="flex items-center gap-2 sm:gap-5">
+          <span class="flex items-center gap-1.5 font-semibold text-white">
+            <span class="w-5 h-5 rounded-full bg-white text-navy flex items-center justify-center text-xs font-bold">1</span>
+            Upload Photos
+          </span>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-blue-200"></i>
+          <span class="flex items-center gap-1.5 font-semibold text-white">
+            <span class="w-5 h-5 rounded-full bg-white text-navy flex items-center justify-center text-xs font-bold">2</span>
+            Preview &amp; Edit
+          </span>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-blue-200"></i>
+          <span class="flex items-center gap-1.5 font-semibold text-white">
+            <span class="w-5 h-5 rounded-full bg-white text-navy flex items-center justify-center text-xs font-bold">3</span>
+            Download Excel / PDF
+          </span>
+        </div>
+        <div class="text-blue-100 text-xs hidden sm:block">
+          AI Powered Handwriting Recognition &bull; Auto-Calculating Bill Sheet
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 flex flex-col gap-6">
+
+    <!-- Step 1: Upload & AI Extraction Card -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-ice px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-navy text-white text-xs font-bold flex items-center justify-center">1</span>
+          <h2 class="text-base font-bold text-navy">Upload Logbook Photos (අත් අකුරු පින්තූර)</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="loadSampleBtn" type="button"
+            class="text-xs font-semibold text-slatebrand hover:text-navy bg-white border border-slate-300 hover:border-navy rounded-lg px-3 py-1.5 transition flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            Load Sample Data
+          </button>
+          <button id="clearPhotosBtn" type="button"
+            class="text-xs font-semibold text-rose-600 hover:text-rose-700 bg-white border border-rose-200 hover:border-rose-400 rounded-lg px-3 py-1.5 transition hidden">
+            Clear All Photos
+          </button>
+        </div>
+      </div>
+
+      <div class="p-5 flex flex-col gap-4">
+        <!-- Dropzone -->
+        <div id="dropzone"
+          class="border-2 border-dashed border-slate-300 rounded-xl p-6 sm:p-8 text-center cursor-pointer transition hover:border-slatebrand hover:bg-ice/60">
+          <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
+          <div class="w-12 h-12 rounded-full bg-blue-50 text-navy mx-auto flex items-center justify-center mb-3">
+            <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+          </div>
+          <p class="text-sm sm:text-base font-semibold text-slate-800">
+            Click to upload or drag &amp; drop handwritten logbook photos
+          </p>
+          <p class="text-xs text-slate-500 mt-1">
+            Supports multiple JPEG, PNG photos &bull; Clear lighting gives best Gemini AI accuracy
+          </p>
+        </div>
+
+        <!-- Thumbnail Previews -->
+        <div id="previewGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3 hidden"></div>
+
+        <!-- Analyze Button Row -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <p id="statusText" class="text-xs sm:text-sm text-slate-600 flex items-center gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-slatebrand shrink-0"></i>
+            Upload one or more photos and click &ldquo;Analyze with Gemini AI&rdquo;.
+          </p>
+          <button id="analyzeBtn" type="button"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-navy hover:bg-slatebrand text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md transition disabled:opacity-50 disabled:cursor-not-allowed">
+            <i data-lucide="scan-text" class="w-4 h-4"></i>
+            <span>Analyze with Gemini AI</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 2: Live Editable Table Preview -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+      <!-- Toolbar -->
+      <div class="bg-ice px-5 py-3.5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-navy text-white text-xs font-bold flex items-center justify-center">2</span>
+          <h2 class="text-base font-bold text-navy">Live Editable Bill Preview</h2>
+          <span id="tripCountBadge" class="ml-1 text-xs font-semibold bg-blue-100 text-navy px-2.5 py-0.5 rounded-full">0 trips</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="addTripBtn" type="button"
+            class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-white text-navy border border-slate-300 hover:border-navy rounded-lg px-3 py-2 transition">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
+            Add New Trip
+          </button>
+          <button id="addSubLocBtn" type="button"
+            class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-white text-navy border border-slate-300 hover:border-navy rounded-lg px-3 py-2 transition">
+            <i data-lucide="git-branch-plus" class="w-4 h-4 text-slatebrand"></i>
+            Add Sub-Location
+          </button>
+          <button id="clearTableBtn" type="button"
+            class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-white text-rose-600 border border-rose-200 hover:border-rose-400 rounded-lg px-3 py-2 transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            Clear Table
+          </button>
+        </div>
+      </div>
+
+      <!-- Navy Preview Header Banner (matches exported Excel/PDF) -->
+      <div class="bg-navy text-white text-center px-4 py-3 border-b border-slatebrand">
+        <div class="text-lg sm:text-xl font-extrabold tracking-wider">SAMPATH TRANSPORT</div>
+        <div class="text-[11px] sm:text-xs text-blue-100">No. 12/1, Heenpanwila, Weliweriya. | T:P 077-5077 148</div>
+        <div id="previewMetaBanner" class="text-[11px] sm:text-xs font-semibold text-blue-200 mt-1">
+          Bill No: 90 &nbsp;|&nbsp; Delivery Period: 2026.11.16 - 2026.11.30
+        </div>
+      </div>
+
+      <!-- Responsive Scrollable Table -->
+      <div class="table-scroll overflow-x-auto w-full">
+        <table class="w-full border-collapse min-w-[960px] text-sm">
+          <thead>
+            <tr class="bg-slatebrand text-white text-xs uppercase tracking-wider">
+              <th class="border border-slate-300/40 px-2 py-2.5 w-14 text-center">S.No</th>
+              <th class="border border-slate-300/40 px-2 py-2.5 w-28 text-center">Delivery date</th>
+              <th class="border border-slate-300/40 px-2 py-2.5 w-24 text-center">Lory No</th>
+              <th class="border border-slate-300/40 px-2 py-2.5 w-24 text-center">Load Type</th>
+              <th class="border border-slate-300/40 px-2 py-2.5 w-32 text-left">Driver Name</th>
+              <th class="border border-slate-300/40 px-2 py-2.5 min-w-[230px] text-left">Driver Location</th>
+              <th class="border border-slate-300/40 px-2 py-2.5 w-24 text-right">Milage</th>
+              <th class="border border-slate-300/40 px-2 py-2.5 w-24 text-right">Rate/Km Rs</th>
+              <th class="border border-slate-300/40 px-2 py-2.5 w-32 text-right">Trip Cost (Rs.)</th>
+              <th class="border border-slate-300/40 px-2 py-2.5 w-16 text-center">Act</th>
+            </tr>
+          </thead>
+          <tbody id="billTableBody">
+            <!-- Rendered by JS -->
+          </tbody>
+          <tfoot>
+            <tr class="bg-navy text-white font-bold text-sm">
+              <td colspan="6" class="border border-slate-600 px-4 py-3 text-right tracking-wide uppercase">
+                Grand Total
+              </td>
+              <td id="grandTotalMileage" class="border border-slate-600 px-3 py-3 text-right tabular-nums">0</td>
+              <td class="border border-slate-600 px-3 py-3 text-center text-blue-200">—</td>
+              <td id="grandTotalCost" class="border border-slate-600 px-3 py-3 text-right tabular-nums text-amber-300">0.00</td>
+              <td class="border border-slate-600 px-2 py-3"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- Empty State Notice -->
+      <div id="emptyTableState" class="hidden py-10 px-4 text-center text-slate-500">
+        <i data-lucide="file-spreadsheet" class="w-10 h-10 mx-auto text-slate-300 mb-2"></i>
+        <p class="text-sm font-medium">No trips yet. Upload logbook photos and analyze with Gemini AI, or click &ldquo;Load Sample Data&rdquo;.</p>
+      </div>
+    </section>
+
+    <!-- Step 3: Export Actions -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3">
+        <span class="w-6 h-6 rounded-full bg-navy text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">3</span>
+        <div>
+          <h2 class="text-base font-bold text-navy">Export Final Bill</h2>
+          <p class="text-xs text-slate-500">Downloads include all your inline edits, exact alignment, styling, and formulas.</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <button id="exportExcelBtn" type="button"
+          class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-5 py-3 rounded-xl shadow transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          Download Excel (.xlsx)
+        </button>
+        <button id="exportPdfBtn" type="button"
+          class="inline-flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm px-5 py-3 rounded-xl shadow transition">
+          <i data-lucide="file-text" class="w-4 h-4"></i>
+          Download A4 PDF
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="text-center text-xs text-slate-500 py-4 border-t border-slate-200 bg-white">
+    Sampath Transport AI Bill Generator &bull; Built with Gemini AI, ExcelJS &amp; jsPDF
+  </footer>
+
+  <!-- Full-Screen Loading Overlay -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
+      <div class="w-12 h-12 border-4 border-slate-200 border-t-navy rounded-full animate-spin mx-auto mb-4"></div>
+      <h3 class="text-lg font-bold text-navy">Analyzing with Gemini AI...</h3>
+      <p class="text-xs text-slate-500 mt-1">Reading handwritten dates, lorry numbers, drivers, locations &amp; mileage.</p>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Application State
+    // =========================================================================
+    let uploadedImages = []; // Array of { id, name, mimeType, base64, dataUrl }
+    let tableRows = [];      // Flat rows matching the Excel layout
+
+    // Sample data based on Sampath Transport Bill 90 style
+    const SAMPLE_ROWS = [
+      { id: cryptoId(), sno: '1', date: '2026.11.16', lory: 'LI7981', load: '10 wheel', driver: 'Premasiri', location: 'Puttalama ( S/R )', mileage: '378', rate: '290', cost: 109620, isSub: false },
+      { id: cryptoId(), sno: '2', date: '2026.11.16', lory: 'LJ6138', load: '10 wheel', driver: 'Rangana', location: 'Thihariya ( S/R )', mileage: '140', rate: '290', cost: 40600, isSub: false },
+      { id: cryptoId(), sno: '3', date: '2026.11.16', lory: 'LM0045', load: '10 wheel', driver: 'Wijewardana', location: 'Narahenpita ( S/R )', mileage: '78', rate: '313', cost: 24414, isSub: false },
+      { id: cryptoId(), sno: '',  date: '',           lory: '',       load: '',         driver: '',            location: 'Nawala ( S/R )',       mileage: '',    rate: '',    cost: null, isSub: true },
+      { id: cryptoId(), sno: '4', date: '2026.11.23', lory: 'LN0451', load: '10 wheel', driver: 'Rasika', location: 'Gorakana', mileage: '50 >', rate: 'Fixed', cost: 27000, isSub: false },
+      { id: cryptoId(), sno: '5', date: '2026.11.28', lory: 'LI7981', load: '6 wheel',  driver: 'Premasiri', location: 'Madapatha', mileage: '36', rate: '290', cost: 10440, isSub: false },
+    ];
+
+    function cryptoId() {
+      return 'r_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    }
+
+    // =========================================================================
+    // Toast Helper
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-navy text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `toast-anim pointer-events-auto rounded-xl shadow-lg px-4 py-3 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span><button class="opacity-80 hover:opacity-100 font-bold" onclick="this.parentElement.remove()">✕</button>`;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 4000);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // Meta Banner Sync
+    // =========================================================================
+    function updateMetaBanner() {
+      const billNo = document.getElementById('billNoInput').value.trim() || '—';
+      const period = document.getElementById('periodInput').value.trim() || '—';
+      document.getElementById('previewMetaBanner').textContent = `Bill No: ${billNo}  |  Delivery Period: ${period}`;
+    }
+
+    document.getElementById('billNoInput').addEventListener('input', updateMetaBanner);
+    document.getElementById('periodInput').addEventListener('input', updateMetaBanner);
+
+    // =========================================================================
+    // Image Upload & Previews
+    // =========================================================================
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const previewGrid = document.getElementById('previewGrid');
+    const clearPhotosBtn = document.getElementById('clearPhotosBtn');
+    const statusText = document.getElementById('statusText');
+
+    dropzone.addEventListener('click', () => fileInput.click());
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dropzone-active');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dropzone-active');
+      });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+      handleFiles(files);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
+      handleFiles(files);
+      fileInput.value = '';
+    });
+
+    function handleFiles(files) {
+      if (!files.length) return;
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target.result;
+          const base64 = dataUrl.split(',')[1];
+          uploadedImages.push({
+            id: cryptoId(),
+            name: file.name,
+            mimeType: file.type || 'image/jpeg',
+            base64,
+            dataUrl
+          });
+          renderPreviews();
+        };
+        reader.readAsDataURL(file);
+      });
+      showToast(`${files.length} photo(s) added.`, 'success');
+    }
+
+    function removeImage(id) {
+      uploadedImages = uploadedImages.filter(img => img.id !== id);
+      renderPreviews();
+    }
+
+    clearPhotosBtn.addEventListener('click', () => {
+      uploadedImages = [];
+      renderPreviews();
+    });
+
+    function renderPreviews() {
+      if (!uploadedImages.length) {
+        previewGrid.classList.add('hidden');
+        clearPhotosBtn.classList.add('hidden');
+        previewGrid.innerHTML = '';
+        statusText.innerHTML = `<i data-lucide="info" class="w-4 h-4 text-slatebrand shrink-0"></i> Upload one or more photos and click &ldquo;Analyze with Gemini AI&rdquo;.`;
+        lucide.createIcons();
+        return;
+      }
+
+      previewGrid.classList.remove('hidden');
+      clearPhotosBtn.classList.remove('hidden');
+      statusText.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i> ${uploadedImages.length} photo(s) ready for Gemini AI extraction.`;
+
+      previewGrid.innerHTML = uploadedImages.map((img, i) => `
+        <div class="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square shadow-sm">
+          <img src="${img.dataUrl}" alt="${escapeHtml(img.name)}" class="w-full h-full object-cover" />
+          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1 text-[10px] text-white truncate">
+            #${i + 1} ${escapeHtml(img.name)}
+          </div>
+          <button type="button" onclick="removeImage('${img.id}')" title="Remove photo"
+            class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shadow hover:bg-rose-700 transition">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // Gemini AI Vision Extraction (with Exponential Backoff)
+    // =========================================================================
+    async function fetchWithBackoff(url, options, maxRetries = 4) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const res = await fetch(url, options);
+        if (res.ok) return res;
+        if (attempt === maxRetries) return res;
+        await new Promise(r => setTimeout(r, delay));
+        delay *= 2;
+      }
+    }
+
+    document.getElementById('analyzeBtn').addEventListener('click', async () => {
+      if (!uploadedImages.length) {
+        showToast('Please upload at least one logbook photo first.', 'error');
+        return;
+      }
+
+      const apiKey = (localStorage.getItem(API_KEY_STORAGE) || '').trim();
+      if (!apiKey) {
+        showToast('Please enter your Gemini API Key in Settings first.', 'error');
+        openApiKeyModal();
+        return;
+      }
+
+      const overlay = document.getElementById('loadingOverlay');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+- loryNo: Uppercase without spaces (e.g., "LI7981", "LJ6138", "LM0045", "LK3224", "LN0451", "JM1754", "LL0802", "LP1632").
+- loadType: Usually "10 wheel" or "6 wheel".
+- driverName: Proper case (e.g., "Premasiri", "Rangana", "Wijewardana", "Bimsara", "Chandana", "Saman", "Rasika", "Harsha", "Indika").
+- locations: Array of strings for each drop location belonging to that trip. Format as "Place ( Shop )" when shop name is given, or just "Place" (e.g., ["Narahenpita ( S/R )", "Nawala ( S/R )"]).
+- mileage: Number as string (e.g., "378") OR "50 >" if it is a short/fixed 50km trip.
+- rate: Number as string (e.g., "290", "313") OR "Fixed" if a flat amount like 27000 is written.
+- fixedCost: If rate is "Fixed", put the numeric trip cost (e.g., 27000); otherwise put 0.
+
+Extract every trip accurately without skipping any rows.`;
+
+        const parts = [{ text: promptText }];
+        uploadedImages.forEach(img => {
+          parts.push({
+            inlineData: {
+              mimeType: img.mimeType,
+              data: img.base64
+            }
+          });
+        });
+
+        const payload = {
+          contents: [{ role: "user", parts }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  deliveryDate: { type: "STRING" },
+                  loryNo: { type: "STRING" },
+                  loadType: { type: "STRING" },
+                  driverName: { type: "STRING" },
+                  locations: { type: "ARRAY", items: { type: "STRING" } },
+                  mileage: { type: "STRING" },
+                  rate: { type: "STRING" },
+                  fixedCost: { type: "NUMBER" }
+                },
+                required: ["deliveryDate", "loryNo", "driverName", "locations", "mileage", "rate"]
+              }
+            }
+          }
+        };
+
+        const response = await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          throw new Error(`API error (${response.status})`);
+        }
+
+        const result = await response.json();
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error('Empty response from Gemini AI.');
+
+        const trips = JSON.parse(rawText);
+        if (!Array.isArray(trips) || trips.length === 0) {
+          throw new Error('No trips detected in the uploaded image(s).');
+        }
+
+        // Convert structured trips into flat Excel-style rows
+        const newRows = [];
+        trips.forEach((trip, idx) => {
+          const locs = (Array.isArray(trip.locations) && trip.locations.length) ? trip.locations : [''];
+          const mStr = String(trip.mileage ?? '').trim();
+          const rStr = String(trip.rate ?? '').trim();
+          const isFixed = rStr.toLowerCase() === 'fixed' || mStr.includes('>');
+          const mNum = parseFloat(mStr);
+          const rNum = parseFloat(rStr);
+
+          let costVal = 0;
+          if (isFixed) {
+            costVal = Number(trip.fixedCost) > 0 ? Number(trip.fixedCost) : 27000;
+          } else if (!isNaN(mNum) && !isNaN(rNum)) {
+            costVal = mNum * rNum;
+          }
+
+          locs.forEach((loc, lIdx) => {
+            if (lIdx === 0) {
+              newRows.push({
+                id: cryptoId(),
+                sno: String(idx + 1),
+                date: trip.deliveryDate || '',
+                lory: (trip.loryNo || '').replace(/\s+/g, '').toUpperCase(),
+                load: trip.loadType || '10 wheel',
+                driver: trip.driverName || '',
+                location: loc,
+                mileage: mStr,
+                rate: isFixed ? 'Fixed' : rStr,
+                cost: costVal,
+                isSub: false
+              });
+            } else {
+              newRows.push({
+                id: cryptoId(),
+                sno: '',
+                date: '',
+                lory: '',
+                load: '',
+                driver: '',
+                location: loc,
+                mileage: '',
+                rate: '',
+                cost: null,
+                isSub: true
+              });
+            }
+          });
+        });
+
+        tableRows = newRows;
+
+        // Auto-set delivery period if dates were found
+        const validDates = newRows.map(r => r.date).filter(d => /^\d{4}\.\d{2}\.\d{2}$/.test(d)).sort();
+        if (validDates.length > 0) {
+          document.getElementById('periodInput').value = `${validDates[0]} - ${validDates[validDates.length - 1]}`;
+          updateMetaBanner();
+        }
+
+        renderTable();
+        showToast(`Successfully extracted ${trips.length} trip(s) from ${uploadedImages.length} photo(s)!`, 'success');
+      } catch (err) {
+        showToast(`Extraction failed: ${err.message}`, 'error');
+      } finally {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+    });
+
+    // =========================================================================
+    // Table Rendering & Inline Editing
+    // =========================================================================
+    function isRowFixed(row) {
+      return String(row.rate || '').toLowerCase() === 'fixed' || String(row.mileage || '').includes('>');
+    }
+
+    function formatMoney(num) {
+      const n = Number(num) || 0;
+      return n.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('billTableBody');
+      const emptyState = document.getElementById('emptyTableState');
+
+      if (!tableRows.length) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        updateTotals();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      let tripCounter = 0;
+
+      tbody.innerHTML = tableRows.map((row, idx) => {
+        if (!row.isSub) tripCounter++;
+        const zebra = tripCounter % 2 === 0 ? 'bg-slate-50' : 'bg-white';
+        const fixed = isRowFixed(row);
+        const costDisplay = (row.cost !== null && row.cost !== undefined && row.cost !== '')
+          ? (fixed ? Number(row.cost) : formatMoney(row.cost))
+          : '';
+
+        return `
+          <tr class="${zebra} hover:bg-blue-50/60 transition" data-id="${row.id}">
+            <td class="border border-slate-200 px-1 py-1 text-center">
+              <input class="cell-input text-center font-semibold text-navy" value="${escapeHtml(row.sno)}"
+                oninput="updateCell('${row.id}', 'sno', this.value)" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1 text-center">
+              <input class="cell-input text-center" value="${escapeHtml(row.date)}"
+                oninput="updateCell('${row.id}', 'date', this.value)" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1 text-center">
+              <input class="cell-input text-center font-semibold uppercase" value="${escapeHtml(row.lory)}"
+                oninput="updateCell('${row.id}', 'lory', this.value)" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1 text-center">
+              <input class="cell-input text-center" value="${escapeHtml(row.load)}"
+                oninput="updateCell('${row.id}', 'load', this.value)" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input class="cell-input font-medium" value="${escapeHtml(row.driver)}"
+                oninput="updateCell('${row.id}', 'driver', this.value)" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input class="cell-input ${row.isSub ? 'pl-5 text-slate-700' : ''}" value="${escapeHtml(row.location)}"
+                placeholder="${row.isSub ? 'Sub-location...' : 'Place ( Shop )'}"
+                oninput="updateCell('${row.id}', 'location', this.value)" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1 text-right">
+              <input class="cell-input text-right tabular-nums" value="${escapeHtml(row.mileage)}"
+                oninput="updateCell('${row.id}', 'mileage', this.value)" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1 text-right">
+              <input class="cell-input text-right tabular-nums ${fixed ? 'font-semibold text-amber-700' : ''}" value="${escapeHtml(row.rate)}"
+                oninput="updateCell('${row.id}', 'rate', this.value)" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1 text-right">
+              <input class="cell-input text-right tabular-nums font-bold text-navy"
+                id="cost-${row.id}"
+                value="${escapeHtml(costDisplay)}"
+                ${(!row.isSub && !fixed) ? 'title="Auto-calculated (Milage × Rate)"' : 'title="Editable fixed cost"'}
+                oninput="updateCell('${row.id}', 'cost', this.value)" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1 text-center">
+              <button type="button" onclick="deleteRow('${row.id}')" title="Delete row"
+                class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+      updateTotals();
+    }
+
+    function updateCell(id, field, value) {
+      const row = tableRows.find(r => r.id === id);
+      if (!row) return;
+
+      row[field] = value;
+
+      if (field === 'mileage' || field === 'rate') {
+        const fixed = isRowFixed(row);
+        const mNum = parseFloat(String(row.mileage).replace(/,/g, ''));
+        const rNum = parseFloat(String(row.rate).replace(/,/g, ''));
+        const costInput = document.getElementById(`cost-${row.id}`);
+
+        if (!fixed && !isNaN(mNum) && !isNaN(rNum)) {
+          row.cost = mNum * rNum;
+          if (costInput) costInput.value = formatMoney(row.cost);
+        } else if (fixed) {
+          if (row.cost === null || isNaN(Number(row.cost))) row.cost = 0;
+        }
+      } else if (field === 'cost') {
+        const cleaned = parseFloat(String(value).replace(/,/g, ''));
+        row.cost = isNaN(cleaned) ? 0 : cleaned;
+      }
+
+      updateTotals();
+    }
+
+    function updateTotals() {
+      let totalMileage = 0;
+      let totalCost = 0;
+      let tripCount = 0;
+
+      tableRows.forEach(r => {
+        if (!r.isSub) tripCount++;
+        const m = parseFloat(String(r.mileage || '').replace(/,/g, ''));
+        if (!isNaN(m) && !String(r.mileage || '').includes('>')) {
+          totalMileage += m;
+        }
+        const c = Number(r.cost);
+        if (!isNaN(c)) {
+          totalCost += c;
+        }
+      });
+
+      document.getElementById('tripCountBadge').textContent = `${tripCount} trip${tripCount === 1 ? '' : 's'}`;
+      document.getElementById('grandTotalMileage').textContent = totalMileage.toLocaleString('en-LK');
+      document.getElementById('grandTotalCost').textContent = formatMoney(totalCost);
+    }
+
+    function deleteRow(id) {
+      tableRows = tableRows.filter(r => r.id !== id);
+      renderTable();
+      showToast('Row deleted.', 'info');
+    }
+
+    // Buttons for adding/clearing rows
+    document.getElementById('addTripBtn').addEventListener('click', () => {
+      const nextSno = tableRows.filter(r => !r.isSub).length + 1;
+      tableRows.push({
+        id: cryptoId(),
+        sno: String(nextSno),
+        date: '2026.11.30',
+        lory: '',
+        load: '10 wheel',
+        driver: '',
+        location: '',
+        mileage: '',
+        rate: '290',
+        cost: 0,
+        isSub: false
+      });
+      renderTable();
+      showToast('New trip row added.', 'success');
+    });
+
+    document.getElementById('addSubLocBtn').addEventListener('click', () => {
+      tableRows.push({
+        id: cryptoId(),
+        sno: '',
+        date: '',
+        lory: '',
+        load: '',
+        driver: '',
+        location: '',
+        mileage: '',
+        rate: '',
+        cost: null,
+        isSub: true
+      });
+      renderTable();
+      showToast('Sub-location row added.', 'success');
+    });
+
+    document.getElementById('clearTableBtn').addEventListener('click', () => {
+      tableRows = [];
+      renderTable();
+      showToast('Table cleared.', 'info');
+    });
+
+    document.getElementById('loadSampleBtn').addEventListener('click', () => {
+      tableRows = SAMPLE_ROWS.map(r => ({ ...r, id: cryptoId() }));
+      renderTable();
+      showToast('Sample Sampath Transport trips loaded!', 'success');
+    });
+
+    // =========================================================================
+    // Real Excel (.xlsx) Export with ExcelJS & Formulas
+    // =========================================================================
+    document.getElementById('exportExcelBtn').addEventListener('click', async () => {
+      if (!tableRows.length) {
+        showToast('No data to export. Add or extract trips first.', 'error');
+        return;
+      }
+
+      try {
+        const billNo = document.getElementById('billNoInput').value.trim() || '90';
+        const period = document.getElementById('periodInput').value.trim() || '';
+
+        const wb = new ExcelJS.Workbook();
+        const ws = wb.addWorksheet(`Bill ${billNo}`, {
+          pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+        });
+
+        // Column widths
+        ws.columns = [
+          { key: 'sno', width: 7 },
+          { key: 'date', width: 13 },
+          { key: 'lory', width: 11 },
+          { key: 'load', width: 11 },
+          { key: 'driver', width: 16 },
+          { key: 'location', width: 36 },
+          { key: 'mileage', width: 11 },
+          { key: 'rate', width: 13 },
+          { key: 'cost', width: 16 }
+        ];
+
+        const navyFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B365D' } };
+        const slateFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C5282' } };
+        const metaFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+        const zebraFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+        const thinBorder = {
+          top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+        };
+
+        // Row 1: Company Name Banner
+        ws.mergeCells('A1:I1');
+        const c1 = ws.getCell('A1');
+        c1.value = 'SAMPATH TRANSPORT';
+        c1.font = { name: 'Calibri', size: 22, bold: true, color: { argb: 'FFFFFFFF' } };
+        c1.alignment = { horizontal: 'center', vertical: 'middle' };
+        c1.fill = navyFill;
+        ws.getRow(1).height = 36;
+
+        // Row 2: Address Banner
+        ws.mergeCells('A2:I2');
+        const c2 = ws.getCell('A2');
+        c2.value = 'No. 12/1, Heenpanwila, Weliweriya.  |  T:P 077-5077 148';
+        c2.font = { name: 'Calibri', size: 11, color: { argb: 'FFE2E8F0' } };
+        c2.alignment = { horizontal: 'center', vertical: 'middle' };
+        c2.fill = navyFill;
+        ws.getRow(2).height = 20;
+
+        // Row 3: Bill No & Period
+        ws.mergeCells('A3:E3');
+        ws.getCell('A3').value = `Bill No: ${billNo}`;
+        ws.getCell('A3').font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1B365D' } };
+        ws.getCell('A3').fill = metaFill;
+        ws.getCell('A3').alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+
+        ws.mergeCells('F3:I3');
+        ws.getCell('F3').value = `Delivery Period: ${period}`;
+        ws.getCell('F3').font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1B365D' } };
+        ws.getCell('F3').fill = metaFill;
+        ws.getCell('F3').alignment = { horizontal: 'right', vertical: 'middle', indent: 1 };
+        ws.getRow(3).height = 22;
+
+        // Row 4: Spacer
+        ws.getRow(4).height = 8;
+
+        // Row 5: Column Headers
+        const headers = ['S.No', 'Delivery date', 'Lory No', 'Load Type', 'Driver Name', 'Driver Location', 'Milage', 'Rate per Km Rs', 'Trip Cost'];
+        const hRow = ws.getRow(5);
+        hRow.values = headers;
+        hRow.height = 26;
+        hRow.eachCell((cell) => {
+          cell.fill = slateFill;
+          cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+          cell.border = thinBorder;
+        });
+
+        // Data Rows
+        const startDataRow = 6;
+        let tripIdx = 0;
+
+        tableRows.forEach((r, i) => {
+          if (!r.isSub) tripIdx++;
+          const excelRowNum = startDataRow + i;
+          const fixed = isRowFixed(r);
+          const mNum = parseFloat(String(r.mileage || '').replace(/,/g, ''));
+          const rateNum = parseFloat(String(r.rate || '').replace(/,/g, ''));
+
+          const rowObj = ws.getRow(excelRowNum);
+          rowObj.getCell(1).value = r.sno || '';
+          rowObj.getCell(2).value = r.date || '';
+          rowObj.getCell(3).value = r.lory || '';
+          rowObj.getCell(4).value = r.load || '';
+          rowObj.getCell(5).value = r.driver || '';
+          rowObj.getCell(6).value = r.location || '';
+          rowObj.getCell(7).value = (!fixed && !isNaN(mNum) && r.mileage !== '') ? mNum : (r.mileage || '');
+          rowObj.getCell(8).value = (!fixed && !isNaN(rateNum) && r.rate !== '') ? rateNum : (r.rate || '');
+
+          if (!r.isSub) {
+            if (fixed) {
+              rowObj.getCell(9).value = Number(r.cost) || 0;
+            } else {
+              rowObj.getCell(9).value = {
+                formula: `IF(OR(G${excelRowNum}="",H${excelRowNum}=""),"",G${excelRowNum}*H${excelRowNum})`,
+                result: Number(r.cost) || 0
+              };
+            }
+          } else {
+            rowObj.getCell(9).value = '';
+          }
+
+          rowObj.height = 20;
+          rowObj.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            if (colNumber > 9) return;
+            cell.border = thinBorder;
+            cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF0F172A' } };
+            if (tripIdx % 2 === 0) cell.fill = zebraFill;
+            if (colNumber <= 4) cell.alignment = { horizontal: 'center', vertical: 'middle' };
+            else if (colNumber <= 6) cell.alignment = { horizontal: 'left', vertical: 'middle' };
+            else cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          });
+
+          rowObj.getCell(9).numFmt = '#,##0.00';
+          rowObj.getCell(9).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1B365D' } };
+        });
+
+        // Grand Total Row
+        const endDataRow = startDataRow + tableRows.length - 1;
+        const totalRowNum = endDataRow + 1;
+        ws.mergeCells(`A${totalRowNum}:F${totalRowNum}`);
+        const tLabel = ws.getCell(`A${totalRowNum}`);
+        tLabel.value = 'GRAND TOTAL';
+        tLabel.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        tLabel.alignment = { horizontal: 'right', vertical: 'middle' };
+
+        const tMileage = ws.getCell(`G${totalRowNum}`);
+        tMileage.value = { formula: `SUM(G${startDataRow}:G${endDataRow})` };
+        tMileage.numFmt = '#,##0';
+        tMileage.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        tMileage.alignment = { horizontal: 'right', vertical: 'middle' };
+
+        const tRate = ws.getCell(`H${totalRowNum}`);
+        tRate.value = '-';
+        tRate.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        tRate.alignment = { horizontal: 'center', vertical: 'middle' };
+
+        const tCost = ws.getCell(`I${totalRowNum}`);
+        tCost.value = { formula: `SUM(I${startDataRow}:I${endDataRow})` };
+        tCost.numFmt = '#,##0.00';
+        tCost.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFDE047' } };
+        tCost.alignment = { horizontal: 'right', vertical: 'middle' };
+
+        const tRow = ws.getRow(totalRowNum);
+        tRow.height = 26;
+        for (let c = 1; c <= 9; c++) {
+          tRow.getCell(c).fill = navyFill;
+          tRow.getCell(c).border = thinBorder;
+        }
+
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `Sampath_Transport_Bill_${billNo}.xlsx`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+
+        showToast(`Excel file (Bill ${billNo}) downloaded!`, 'success');
+      } catch (err) {
+        showToast(`Excel export failed: ${err.message}`, 'error');
+      }
+    });
+
+    // =========================================================================
+    // Perfectly Aligned A4 PDF Export with jsPDF + AutoTable
+    // =========================================================================
+    document.getElementById('exportPdfBtn').addEventListener('click', () => {
+      if (!tableRows.length) {
+        showToast('No data to export. Add or extract trips first.', 'error');
+        return;
+      }
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const billNo = document.getElementById('billNoInput').value.trim() || '90';
+        const period = document.getElementById('periodInput').value.trim() || '';
+
+        const pageWidth = doc.internal.pageSize.getWidth();
+
+        // Deep Navy Header Banner
+        doc.setFillColor(27, 54, 93);
+        doc.rect(10, 10, pageWidth - 20, 22, 'F');
+
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(17);
+        doc.text('SAMPATH TRANSPORT', pageWidth / 2, 19, { align: 'center' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text('No. 12/1, Heenpanwila, Weliweriya.  |  T:P 077-5077 148', pageWidth / 2, 26, { align: 'center' });
+
+        // Meta bar
+        doc.setFillColor(226, 232, 240);
+        doc.rect(10, 32, pageWidth - 20, 8, 'F');
+        doc.setTextColor(27, 54, 93);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.text(`Bill No: ${billNo}`, 13, 37.3);
+        doc.text(`Delivery Period: ${period}`, pageWidth - 13, 37.3, { align: 'right' });
+
+        // Table Body
+        const bodyData = tableRows.map(r => [
+          r.sno || '',
+          r.date || '',
+          r.lory || '',
+          r.load || '',
+          r.driver || '',
+          r.location || '',
+          r.mileage || '',
+          r.rate || '',
+          (r.cost !== null && r.cost !== undefined && r.cost !== '' && !r.isSub) ? formatMoney(r.cost) : ''
+        ]);
+
+        const totalMileage = document.getElementById('grandTotalMileage').textContent;
+        const totalCost = document.getElementById('grandTotalCost').textContent;
+
+        doc.autoTable({
+          startY: 43,
+          margin: { left: 10, right: 10, bottom: 14 },
+          head: [['S.No', 'Delivery date', 'Lory No', 'Load Type', 'Driver', 'Driver Location', 'Milage', 'Rate/Km', 'Trip Cost (Rs.)']],
+          body: bodyData,
+          foot: [[
+            { content: 'GRAND TOTAL', colSpan: 6, styles: { halign: 'right' } },
+            { content: totalMileage, styles: { halign: 'right' } },
+            { content: '-', styles: { halign: 'center' } },
+            { content: totalCost, styles: { halign: 'right', textColor: [253, 224, 71] } }
+          ]],
+          theme: 'grid',
+          styles: {
+            font: 'helvetica',
+            fontSize: 7.8,
+            cellPadding: 2,
+            textColor: [15, 23, 42],
+            lineColor: [203, 213, 225],
+            lineWidth: 0.2,
+            valign: 'middle'
+          },
+          headStyles: {
+            fillColor: [44, 82, 130],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold',
+            halign: 'center',
+            fontSize: 7.8
+          },
+          footStyles: {
+            fillColor: [27, 54, 93],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold',
+            fontSize: 8.5
+          },
+          alternateRowStyles: {
+            fillColor: [248, 250, 252]
+          },
+          columnStyles: {
+            0: { cellWidth: 9, halign: 'center' },
+            1: { cellWidth: 19, halign: 'center' },
+            2: { cellWidth: 15, halign: 'center' },
+            3: { cellWidth: 15, halign: 'center' },
+            4: { cellWidth: 20, halign: 'left' },
+            5: { cellWidth: 'auto', halign: 'left' },
+            6: { cellWidth: 14, halign: 'right' },
+            7: { cellWidth: 14, halign: 'right' },
+            8: { cellWidth: 24, halign: 'right', fontStyle: 'bold' }
+          }
+        });
+
+        doc.save(`Sampath_Transport_Bill_${billNo}.pdf`);
+        showToast(`PDF (Bill ${billNo}) downloaded!`, 'success');
+      } catch (err) {
+        showToast(`PDF export failed: ${err.message}`, 'error');
+      }
+    });
+
+    // =========================================================================
+    // Initialize App
+    // =========================================================================
+    // Authentication & API Key Management
+    // =========================================================================
+    const SESSION_KEY = 'sampath_auth_user';
+    const API_KEY_STORAGE = 'sampath_gemini_api_key';
+    const VALID_USERS = {
+      'admin': 'sampath2026',
+      'hasantha': 'sampath2026'
+    };
+
+    function checkAuth() {
+      const loginScreen = document.getElementById('loginScreen');
+      const user = sessionStorage.getItem(SESSION_KEY);
+      if (user) {
+        loginScreen.classList.add('hidden');
+      } else {
+        loginScreen.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('togglePasswordBtn').addEventListener('click', () => {
+      const pwdInput = document.getElementById('loginPassword');
+      pwdInput.type = pwdInput.type === 'password' ? 'text' : 'password';
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassword').value;
+      const errEl = document.getElementById('loginError');
+
+      if (VALID_USERS[username] && VALID_USERS[username] === password) {
+        sessionStorage.setItem(SESSION_KEY, username);
+        errEl.classList.add('hidden');
+        document.getElementById('loginScreen').classList.add('hidden');
+        showToast(`Welcome back, ${username}!`, 'success');
+      } else {
+        errEl.textContent = 'Invalid username or password. Use admin / sampath2026.';
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      sessionStorage.removeItem(SESSION_KEY);
+      document.getElementById('loginPassword').value = '';
+      document.getElementById('loginScreen').classList.remove('hidden');
+      showToast('Logged out successfully.', 'info');
+    });
+
+    function updateApiKeyBadge() {
+      const key = (localStorage.getItem(API_KEY_STORAGE) || '').trim();
+      const badge = document.getElementById('apiKeyStatusBadge');
+      if (key) {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> API Connected`;
+      } else {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Set API Key`;
+      }
+    }
+
+    function openApiKeyModal() {
+      const modal = document.getElementById('apiKeyModal');
+      document.getElementById('apiKeyInput').value = localStorage.getItem(API_KEY_STORAGE) || '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeApiKeyModal() {
+      const modal = document.getElementById('apiKeyModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('openApiModalBtn').addEventListener('click', openApiKeyModal);
+    document.getElementById('closeApiModalBtn').addEventListener('click', closeApiKeyModal);
+    document.getElementById('cancelApiModalBtn').addEventListener('click', closeApiKeyModal);
+
+    document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
+      const val = document.getElementById('apiKeyInput').value.trim();
+      if (!val) {
+        showToast('Please paste a valid Gemini API key.', 'error');
+        return;
+      }
+      localStorage.setItem(API_KEY_STORAGE, val);
+      updateApiKeyBadge();
+      closeApiKeyModal();
+      showToast('Gemini API key saved securely in your browser.', 'success');
+    });
+
+    document.getElementById('clearApiKeyBtn').addEventListener('click', () => {
+      localStorage.removeItem(API_KEY_STORAGE);
+      document.getElementById('apiKeyInput').value = '';
+      updateApiKeyBadge();
+      showToast('Gemini API key removed from browser.', 'info');
+    });
+
+    // =========================================================================
+    // Initialize App
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      checkAuth();
+      updateApiKeyBadge();
+      tableRows = SAMPLE_ROWS.map(r => ({ ...r, id: cryptoId() }));
+      updateMetaBanner();
+      renderTable();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
