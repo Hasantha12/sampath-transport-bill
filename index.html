@@ -650,8 +650,8 @@ For each trip include:
 
 Extract every trip accurately without skipping any rows.`;
 
-        const parts = [{ text: promptText }];
-        uploadedImages.forEach(img => {
+        const imagesToScan = uploadedImages.filter(img => !img.scanned); if (!imagesToScan.length) { showToast('All uploaded photos are already scanned! Add a new photo.', 'info'); return; } const parts = [{ text: promptText }];
+        imagesToScan.forEach(img => {
           parts.push({
             inlineData: {
               mimeType: img.mimeType,
@@ -763,7 +763,7 @@ Extract every trip accurately without skipping any rows.`;
         }
 
         renderTable();
-        showToast(`Successfully extracted ${trips.length} trip(s) from ${uploadedImages.length} photo(s)!`, 'success');
+        showToast(`Successfully extracted ${trips.length} trip(s) from ${imagesToScan.length} new photo(s)!`, 'success');
       } catch (err) {
         showToast(`Extraction failed: ${err.message}`, 'error');
       } finally {
