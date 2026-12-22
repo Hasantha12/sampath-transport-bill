@@ -637,7 +637,7 @@
       overlay.classList.add('flex');
 
       try {
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=${encodeURIComponent(apiKey)}`;
 const promptText = `Extract all handwritten transport logbook trips from the uploaded images and return them in structured JSON format.
 For each trip include:
 - loryNo: Uppercase without spaces (e.g., "LI7981", "LJ6138", "LM0045", "LK3224", "LN0451", "JM1754", "LL0802", "LP1632").
@@ -686,7 +686,7 @@ Extract every trip accurately without skipping any rows.`;
 
         const response = await fetchWithBackoff(apiUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify(payload)
         });
 
